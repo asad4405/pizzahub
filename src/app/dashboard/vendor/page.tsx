@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import RoleDashboardOverview from "@/components/shared/dashboard/RoleDashboardOverview";
+import { requireRole } from "@/lib/core/server";
 
 async function getVendorOrders(email?: string) {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -20,6 +21,7 @@ async function getVendorOrders(email?: string) {
 }
 
 export default async function VendorDashboardPage() {
+    await requireRole("vendor");
     const session = await auth.api.getSession({
         headers: await headers(),
     });

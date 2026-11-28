@@ -1,6 +1,4 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/lib/core/server";
 import RoleDashboardOverview from "@/components/shared/dashboard/RoleDashboardOverview";
 
 async function getAllOrders() {
@@ -19,29 +17,14 @@ async function getAllOrders() {
 }
 
 export default async function AdminDashboardPage() {
-    const session = await auth.api.getSession({
-        headers: await headers(),
-    });
-
-    const user = session?.user as
-        | { role?: string }
-        | undefined;
-
-    if (!user) {
-        redirect("/");
-    }
-
-    if (user.role !== "admin") {
-        redirect(`/dashboard/${user.role || "customer"}`);
-    }
-
+    const { user } = await requireRole("admin");
     const orders = await getAllOrders();
 
     return (
         <RoleDashboardOverview
             title="Admin Overview"
             subtitle="Platform-wide total orders, status breakdown, and latest 5 orders."
-            roleBadge={user.role}
+            roleBadge={user.role ?? "admin"}
             ordersHref="/dashboard/admin/orders"
             orders={orders}
         />

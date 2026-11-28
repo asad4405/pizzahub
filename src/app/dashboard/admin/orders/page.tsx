@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { requireRole } from "@/lib/core/server";
 import {
     ShoppingBag,
     Calendar,
@@ -23,6 +24,8 @@ const statusStyles: Record<string, string> = {
 };
 
 export default async function AdminOrdersPage() {
+    await requireRole("admin");
+    
     const session = await auth.api.getSession({
         headers: await headers(),
     });

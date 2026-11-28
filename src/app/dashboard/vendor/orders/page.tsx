@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { getVendorOrders } from "@/lib/actions/vendor/order";
 import OrderStatusActions from "@/components/dashboard/vendor/OrderStatusActions";
+import { requireRole } from "@/lib/core/server";
 
 const statusStyles: Record<string, string> = {
     pending: "border-amber-200 bg-amber-50 text-amber-700",
@@ -23,6 +24,7 @@ const statusStyles: Record<string, string> = {
 };
 
 export default async function VendorOrdersPage() {
+    await requireRole("vendor");
     const session = await auth.api.getSession({
         headers: await headers(),
     });

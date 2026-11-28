@@ -39,7 +39,7 @@ const MenuCard = ({
             <div>
                 <div className="relative h-48 w-full overflow-hidden bg-amber-50">
                     <Image
-                        src={item.image || item.images?.[0] || "/placeholder.png"}
+                        src={item.image || ""}
                         alt={item.itemName}
                         fill
                         unoptimized

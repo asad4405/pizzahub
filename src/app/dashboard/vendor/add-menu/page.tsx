@@ -1,10 +1,12 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { getMyMenuItems } from "@/lib/actions/vendor/menu";
+import { requireRole } from "@/lib/core/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import AddMenuForm from "@/components/dashboard/vendor/AddMenuForm";
 
 const AddMenuPage = async () => {
+    await requireRole("vendor");
     const session = await auth.api.getSession({ headers: await headers() });
     const vendorId = session?.user?.id || "";
     const { items, isPremium } = await getMyMenuItems(vendorId);

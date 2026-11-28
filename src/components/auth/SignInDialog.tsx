@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { usePathname } from "next/navigation";
+import { Suspense, useActionState, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Pizza, Mail, Lock, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,15 +27,52 @@ const initialState: SignInState = {
     message: "",
 };
 
-const SignInDialog = ({
+const SignInDialogContent = ({
     triggerClassName,
     label = "Sign In",
 }: {
     triggerClassName?: string;
     label?: string;
 }) => {
-    const [open, setOpen] = useState(false);
+    const [manualOpen, setManualOpen] = useState(false);
+    const [closedFromQuery, setClosedFromQuery] = useState(false);
+    const hasShownInfoToastRef = useRef(false);
+
     const pathname = usePathname();
+    const router = useRouter();
+    const searchParams = useSearchParams();
+
+    const isSigninQuery = searchParams.get("auth") === "signin";
+    const open = manualOpen || (isSigninQuery && !closedFromQuery);
+
+    useEffect(() => {
+        if (isSigninQuery && !hasShownInfoToastRef.current) {
+            hasShownInfoToastRef.current = true;
+            toast.info("Please sign in first to continue.", {
+                position: "bottom-right",
+            });
+        }
+    }, [isSigninQuery]);
+
+    const cleanAuthQuery = () => {
+        if (!isSigninQuery) return;
+        const nextParams = new URLSearchParams(searchParams.toString());
+        nextParams.delete("auth");
+        const queryString = nextParams.toString();
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
+            scroll: false,
+        });
+    };
+
+    const handleOpenChange = (nextOpen: boolean) => {
+        setManualOpen(nextOpen);
+        if (!nextOpen) {
+            setClosedFromQuery(true);
+            cleanAuthQuery();
+        } else {
+            setClosedFromQuery(false);
+        }
+    };
 
     const handleSignIn = async (
         _prevState: SignInState,
@@ -72,7 +109,9 @@ const SignInDialog = ({
         toast.success("Signed in successfully!", {
             position: "bottom-right",
         });
-        setOpen(false);
+        setManualOpen(false);
+        setClosedFromQuery(true);
+        cleanAuthQuery();
 
         return {
             success: true,
@@ -83,7 +122,7 @@ const SignInDialog = ({
     const [, formAction, isPending] = useActionState(handleSignIn, initialState);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger className={triggerClassName}>{label}</DialogTrigger>
             <DialogContent className="max-w-md border-orange-200/80 bg-white p-6 sm:rounded-2xl">
                 <DialogHeader className="space-y-2 text-center">
@@ -154,6 +193,20 @@ const SignInDialog = ({
                 </div>
             </DialogContent>
         </Dialog>
+    );
+};
+
+const SignInDialog = ({
+    triggerClassName,
+    label = "Sign In",
+}: {
+    triggerClassName?: string;
+    label?: string;
+}) => {
+    return (
+        <Suspense fallback={null}>
+            <SignInDialogContent triggerClassName={triggerClassName} label={label} />
+        </Suspense>
     );
 };
 

@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getCustomerOrders } from "@/lib/actions/customer/order";
+import { requireRole } from "@/lib/core/server";
 import CancelOrderButton from "@/components/dashboard/customer/CancelOrderButton";
 
 const statusStyles: Record<string, string> = {
@@ -25,6 +26,7 @@ const statusStyles: Record<string, string> = {
 };
 
 export default async function CustomerMyOrdersPage() {
+    await requireRole("customer");
     const session = await auth.api.getSession({
         headers: await headers(),
     });

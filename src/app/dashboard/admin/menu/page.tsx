@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireRole } from "@/lib/core/server";
 import { getAllMenuItemsForAdmin } from "@/lib/actions/admin/menu";
 import AdminMenuCard from "@/components/dashboard/admin/AdminMenuCard";
 
@@ -9,6 +10,8 @@ const AdminMenuPage = async ({
 }: {
     searchParams: Promise<{ status?: string }>;
 }) => {
+    await requireRole("admin");
+
     const resolvedParams = await searchParams;
     const currentStatus = resolvedParams?.status || "all";
     const items = await getAllMenuItemsForAdmin(currentStatus);

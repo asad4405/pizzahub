@@ -5,8 +5,10 @@ import { auth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import MenuItemCard from "@/components/dashboard/vendor/MenuItemCard";
 import { getMyMenuItems } from "@/lib/actions/vendor/menu";
+import { requireRole } from "@/lib/core/server";
 
 const VendorMenuPage = async () => {
+    await requireRole("vendor");
     const session = await auth.api.getSession({ headers: await headers() });
     const vendorId = session?.user?.id || "";
     const { items } = await getMyMenuItems(vendorId);

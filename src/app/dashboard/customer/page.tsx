@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { requireRole } from "@/lib/core/server";
 import RoleDashboardOverview from "@/components/shared/dashboard/RoleDashboardOverview";
 
 async function getCustomerOrders(email?: string) {
@@ -20,6 +21,7 @@ async function getCustomerOrders(email?: string) {
 }
 
 export default async function CustomerDashboardPage() {
+    await requireRole("customer");
     const session = await auth.api.getSession({
         headers: await headers(),
     });

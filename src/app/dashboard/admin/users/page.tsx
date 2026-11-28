@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Users } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
+import { requireRole } from "@/lib/core/server";
 import UserRowActions from "@/components/dashboard/admin/UserRowActions";
 
 const getRoleBadgeStyle = (role?: string) => {
@@ -32,6 +33,7 @@ async function getAllUsers() {
 }
 
 export default async function AdminUsersPage() {
+    await requireRole("admin");
     const session = await auth.api.getSession({
         headers: await headers(),
     });

@@ -7,8 +7,10 @@ import { getMyMenuItems } from "@/lib/actions/vendor/menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import EditMenuForm from "@/components/dashboard/vendor/EditMenuForm";
+import { requireRole } from "@/lib/core/server";
 
 const EditMenuPage = async ({ params }: { params: Promise<{ id: string }> }) => {
+    await requireRole("vendor");
     const { id } = await params;
     const session = await auth.api.getSession({ headers: await headers() });
     const vendorId = session?.user?.id || "";
