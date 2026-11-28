@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {MapPin,ShoppingBag,Calendar,FileText,Lock} from "lucide-react";
+import { MapPin, ShoppingBag, Calendar, FileText, Lock, Ban } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -17,11 +17,13 @@ import { OrderType } from "@/types/OrderType";
 interface OrderItemFormProps {
     item: MenuItemType;
     myOrdersHref?: string;
+    isUserBlocked?: boolean;
 }
 
 const OrderItemForm = ({
     item,
     myOrdersHref = "/dashboard/customer/orders",
+    isUserBlocked = false,
 }: OrderItemFormProps) => {
     const router = useRouter();
     const { data: session, isPending: isSessionLoading } = authClient.useSession();
@@ -32,10 +34,12 @@ const OrderItemForm = ({
               name?: string;
               email?: string;
               role?: string;
+              isBlocked?: boolean;
           }
         | undefined;
 
     const isLoggedIn = Boolean(currentUser?.id || currentUser?.email);
+    const isBlocked = Boolean(isUserBlocked || currentUser?.isBlocked);
     const isCustomer = currentUser?.role === "customer";
 
     const today = new Date().toLocaleDateString("en-CA");
@@ -45,6 +49,11 @@ const OrderItemForm = ({
 
         if (!isLoggedIn) {
             toast.error("Please sign in as a customer to place an order.");
+            return;
+        }
+
+        if (isBlocked) {
+            toast.error("Your account is blocked. You cannot place orders.");
             return;
         }
 
@@ -120,9 +129,9 @@ const OrderItemForm = ({
                 </span>
             </div>
 
-            {isSessionLoading ? (
+            {isSessionLoading && !isUserBlocked ? (
                 <div className="h-32 animate-pulse rounded-xl bg-orange-100/60" />
-            ) : !isLoggedIn ? (
+            ) : !isLoggedIn && !isUserBlocked ? (
                 <div className="space-y-3 rounded-xl border border-orange-200 bg-white p-4 text-center">
                     <p className="text-sm font-semibold text-stone-800">
                         Sign in with a customer account to place an order.
@@ -141,6 +150,21 @@ const OrderItemForm = ({
                             )}
                         />
                     </div>
+                </div>
+            ) : isBlocked ? (
+                <div className="space-y-3 rounded-xl border border-red-200 bg-white p-4">
+                    <div className="flex items-start gap-2.5 text-red-700">
+                        <Ban className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                        <p className="text-xs leading-relaxed font-semibold">
+                            Your account is currently blocked. You cannot place orders
+                            at this time.
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        className="h-10 w-full rounded-xl border-orange-200 bg-white text-sm font-semibold text-stone-800 hover:bg-orange-50 hover:text-red-600"
+                        render={<Link href="/menu">Browse Menu</Link>}
+                    />
                 </div>
             ) : !isCustomer ? (
                 <div className="space-y-3 rounded-xl border border-amber-300 bg-white p-4">

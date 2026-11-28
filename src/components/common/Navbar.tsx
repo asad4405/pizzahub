@@ -25,6 +25,7 @@ import SignInDialog from "@/components/auth/SignInDialog";
 import SignUpDialog from "@/components/auth/SignUpDialog";
 import { useSession, signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 const Navbar = () => {
     const { data: session } = useSession();
@@ -35,6 +36,7 @@ const Navbar = () => {
         (user as { role?: string } | undefined)?.role?.toLowerCase() || "customer";
     const dashboardHref = `/dashboard/${role}`;
 
+    const router = useRouter();
     const handleSignOut = async () => {
         setMenuOpen(false);
         const { error } = await signOut();
@@ -49,6 +51,9 @@ const Navbar = () => {
         toast.success("Signed out successfully!", {
             position: "bottom-right",
         });
+
+        router.push("/");
+        router.refresh();
     };
 
     return (

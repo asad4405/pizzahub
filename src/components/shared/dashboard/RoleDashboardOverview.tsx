@@ -48,48 +48,41 @@ const getStatusIcon = (statusKey: string) => {
     }
 };
 
+type OverviewOrderItem = {
+    _id?: string;
+    id?: string;
+    orderId?: string;
+    itemName?: string;
+    status?: string;
+    totalAmount?: number | string;
+    total?: number | string;
+    price?: number | string;
+    customerName?: string;
+    customerEmail?: string;
+    vendorName?: string;
+    businessName?: string;
+    createdAt?: string;
+    items?: Array<{ name?: string; title?: string; quantity?: number }>;
+};
+
 const RoleDashboardOverview = ({
     title,
     subtitle,
     roleBadge,
     ordersHref,
-    orders,
+    totalOrders = 0,
+    statusCounts = {},
+    recentOrders = [],
 }: {
     title: string;
     subtitle: string;
     roleBadge: string;
     ordersHref: string;
-    orders: Array<{
-        _id?: string;
-        id?: string;
-        orderId?: string;
-        status?: string;
-        totalAmount?: number | string;
-        total?: number | string;
-        price?: number | string;
-        customerName?: string;
-        customerEmail?: string;
-        vendorName?: string;
-        businessName?: string;
-        createdAt?: string;
-        items?: Array<{ name?: string; title?: string; quantity?: number }>;
-    }>;
+    totalOrders?: number;
+    statusCounts?: Record<string, number>;
+    recentOrders?: OverviewOrderItem[];
 }) => {
-    const totalOrders = orders.length;
-
-    const statusMap = orders.reduce(
-        (acc: Record<string, number>, item) => {
-            const key = String(item.status || "pending")
-                .trim()
-                .toLowerCase();
-            acc[key] = (acc[key] || 0) + 1;
-            return acc;
-        },
-        {}
-    );
-
-    const statusEntries = Object.entries(statusMap);
-    const recentFiveOrders = orders.slice(0, 5);
+    const statusEntries = Object.entries(statusCounts);
 
     return (
         <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -161,13 +154,13 @@ const RoleDashboardOverview = ({
                     <ViewAllOrdersButton href={ordersHref} />
                 </div>
 
-                {recentFiveOrders.length === 0 ? (
+                {recentOrders.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-orange-200 bg-amber-50/40 py-10 text-center text-sm text-stone-600">
                         No orders found yet.
                     </div>
                 ) : (
                     <div className="divide-y divide-orange-100">
-                        {recentFiveOrders.map((order, idx) => {
+                        {recentOrders.map((order, idx) => {
                             const idText =
                                 order.orderId ||
                                 order._id ||
@@ -194,6 +187,9 @@ const RoleDashboardOverview = ({
                                     <div className="space-y-0.5">
                                         <p className="text-sm font-bold text-stone-900">
                                             #{String(idText).slice(-8)}
+                                            {order.itemName
+                                                ? ` • ${order.itemName}`
+                                                : ""}
                                         </p>
                                         <p className="text-xs text-stone-500">
                                             {order.customerName ||

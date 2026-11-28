@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import OrderItemForm from "@/components/menu/OrderItemForm";
 import { getMenuItemById } from "@/lib/actions/webview/menu";
+import { requireRole } from "@/lib/core/server";
 
 interface MenuItemDetailsPageProps {
     params: Promise<{
@@ -23,6 +24,7 @@ interface MenuItemDetailsPageProps {
 export default async function MenuItemDetailsPage({
     params,
 }: MenuItemDetailsPageProps) {
+    const { user } = await requireRole("customer");
     const { id } = await params;
     const item = await getMenuItemById(id);
 
@@ -142,7 +144,10 @@ export default async function MenuItemDetailsPage({
                         </div>
                     </div>
 
-                    <OrderItemForm item={item} />
+                    <OrderItemForm
+                        item={item}
+                        isUserBlocked={Boolean(user.isBlocked)}
+                    />
                 </div>
             </div>
         </div>
