@@ -1,9 +1,9 @@
+import { CreditCard, DollarSign, ShieldCheck } from "lucide-react";
 import { requireRole } from "@/lib/core/server";
-import { Receipt, DollarSign, CheckCircle2 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-interface TransactionItem {
+type TransactionItem = {
     _id?: string;
     stripeSessionId?: string;
     paymentIntentId?: string;
@@ -15,9 +15,9 @@ interface TransactionItem {
     currency?: string;
     status?: string;
     createdAt?: string;
-}
+};
 
-async function getTransactionsList() {
+async function getTransactionsData() {
     if (!API_URL) {
         return { transactions: [] as TransactionItem[], totalRevenue: 0 };
     }
@@ -31,7 +31,6 @@ async function getTransactionsList() {
     }
 
     const data = await res.json().catch(() => null);
-
     return {
         transactions: Array.isArray(data?.transactions)
             ? (data.transactions as TransactionItem[])
@@ -42,105 +41,93 @@ async function getTransactionsList() {
 
 export default async function AdminTransactionsPage() {
     await requireRole("admin");
-    const { transactions, totalRevenue } = await getTransactionsList();
+    const { transactions, totalRevenue } = await getTransactionsData();
 
     return (
         <div className="mx-auto max-w-6xl space-y-6 p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-extrabold text-stone-900">
-                        Transactions List
+                        Subscription Transactions
                     </h1>
                     <p className="mt-1 text-sm text-stone-600">
-                        Vendor Premium subscription payments recorded in MongoDB.
+                        Verified Stripe payments recorded via webhook. Records are read-only.
                     </p>
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-2xs">
-                        <span className="block text-xs font-semibold text-stone-500">
-                            Total Transactions
-                        </span>
-                        <span className="text-xl font-extrabold text-stone-900">
-                            {transactions.length}
-                        </span>
-                    </div>
-
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 shadow-2xs">
-                        <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 uppercase">
-                            <DollarSign className="h-3.5 w-3.5" />
-                            Total Revenue
-                        </span>
-                        <span className="text-xl font-extrabold text-emerald-900">
-                            ${totalRevenue.toFixed(2)}
-                        </span>
+                <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3">
+                    <DollarSign className="h-5 w-5 text-emerald-700" />
+                    <div>
+                        <p className="text-xs font-semibold text-emerald-700">Total Revenue</p>
+                        <p className="text-lg font-extrabold text-stone-900">
+                            ${totalRevenue.toFixed(2)} USD
+                        </p>
                     </div>
                 </div>
             </div>
 
-            {transactions.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
-                    <Receipt className="mx-auto h-8 w-8 text-stone-400" />
-                    <p className="mt-2 text-sm font-semibold text-stone-700">
-                        No transactions recorded yet.
-                    </p>
-                    <p className="mt-1 text-xs text-stone-500">
-                        Once a vendor completes a $19.99 Premium upgrade, it will appear here.
-                    </p>
-                </div>
-            ) : (
-                <ul className="space-y-3">
-                    {transactions.map((tx, index) => {
-                        const formattedDate = tx.createdAt
-                            ? new Date(tx.createdAt).toLocaleDateString("en-CA")
-                            : "—";
-
-                        return (
-                            <li
-                                key={tx._id || tx.stripeSessionId || index}
-                                className="flex flex-col justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs transition hover:border-stone-300 sm:flex-row sm:items-center"
-                            >
-                                <div className="space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-base font-extrabold text-stone-900">
+            <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-xs">
+                <table className="w-full text-left text-sm">
+                    <thead className="border-b border-stone-200 bg-stone-50 text-xs font-bold uppercase text-stone-600">
+                        <tr>
+                            <th className="px-4 py-3.5">Vendor</th>
+                            <th className="px-4 py-3.5">Plan</th>
+                            <th className="px-4 py-3.5">Amount</th>
+                            <th className="px-4 py-3.5">Status</th>
+                            <th className="px-4 py-3.5">Session ID</th>
+                            <th className="px-4 py-3.5">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                        {transactions.length === 0 ? (
+                            <tr>
+                                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
+                                    No transactions found yet.
+                                </td>
+                            </tr>
+                        ) : (
+                            transactions.map((tx: TransactionItem, idx: number) => (
+                                <tr
+                                    key={tx._id || tx.stripeSessionId || idx}
+                                    className="hover:bg-stone-50/70"
+                                >
+                                    <td className="px-4 py-3.5">
+                                        <p className="font-bold text-stone-900">
                                             {tx.vendorName || "Vendor"}
-                                        </span>
-                                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 uppercase">
-                                            {tx.plan || "premium"}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700 uppercase">
-                                            <CheckCircle2 className="h-3 w-3" />
+                                        </p>
+                                        <p className="text-xs text-stone-500">
+                                            {tx.vendorEmail || "—"}
+                                        </p>
+                                    </td>
+                                    <td className="px-4 py-3.5 font-semibold capitalize text-stone-800">
+                                        {tx.plan || "premium"}
+                                    </td>
+                                    <td className="px-4 py-3.5 font-bold text-stone-900">
+                                        ${Number(tx.amount || 0).toFixed(2)} {tx.currency || "USD"}
+                                    </td>
+                                    <td className="px-4 py-3.5">
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold capitalize text-emerald-800">
+                                            <ShieldCheck className="h-3.5 w-3.5" />
                                             {tx.status || "paid"}
                                         </span>
-                                    </div>
-
-                                    <p className="text-xs text-stone-600">
-                                        {tx.vendorEmail || "No email"} • Date:{" "}
-                                        <span className="font-semibold text-stone-800">
-                                            {formattedDate}
+                                    </td>
+                                    <td className="px-4 py-3.5 font-mono text-xs text-stone-600">
+                                        <span className="inline-flex items-center gap-1">
+                                            <CreditCard className="h-3.5 w-3.5 text-stone-400" />
+                                            {tx.stripeSessionId || "—"}
                                         </span>
-                                    </p>
-
-                                    {tx.stripeSessionId && (
-                                        <p className="font-mono text-[11px] text-stone-400 truncate max-w-md">
-                                            Session: {tx.stripeSessionId}
-                                        </p>
-                                    )}
-                                </div>
-
-                                <div className="text-left sm:text-right">
-                                    <span className="text-xl font-extrabold text-stone-900">
-                                        ${Number(tx.amount || 0).toFixed(2)}
-                                    </span>
-                                    <span className="block text-xs font-semibold text-stone-500 uppercase">
-                                        {tx.currency || "USD"}
-                                    </span>
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
+                                    </td>
+                                    <td className="px-4 py-3.5 text-xs text-stone-600">
+                                        {tx.createdAt
+                                            ? new Date(tx.createdAt).toLocaleDateString("en-CA")
+                                            : "—"}
+                                    </td>
+                                </tr>
+                            ))
+                        )}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 }

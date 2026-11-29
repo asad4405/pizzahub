@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import {
     Check,
     Crown,
@@ -11,43 +10,17 @@ import {
     Calendar,
     CreditCard,
 } from "lucide-react";
-import { stripe } from "@/lib/stripe";
 import { requireRole } from "@/lib/core/server";
 import { startPremiumCheckoutAction } from "@/lib/actions/dashboard/subscription";
 import CheckoutSubmitButton from "@/components/dashboard/vendor/CheckoutSubmitButton";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-async function confirmStripeSessionOnServer(
-    sessionId: string,
-    vendor: { id?: string; email?: string; name?: string }
+async function getVendorSubscriptionInfo(
+    vendorId: string,
+    email?: string,
+    sessionId?: string
 ) {
-    if (!API_URL || !sessionId) return false;
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (session.payment_status !== "paid") return false;
-
-    const res = await fetch(`${API_URL}/api/vendor/subscription/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            stripeSessionId: session.id,
-            paymentIntentId: String(session.payment_intent || ""),
-            vendorId: String(session.metadata?.vendorId || vendor.id || ""),
-            vendorEmail: String(
-                session.metadata?.vendorEmail || session.customer_email || vendor.email || ""
-            ),
-            vendorName: String(session.metadata?.vendorName || vendor.name || ""),
-            amount: (session.amount_total || 1999) / 100,
-            currency: (session.currency || "usd").toUpperCase(),
-        }),
-        cache: "no-store",
-    });
-
-    return res.ok;
-}
-
-async function getVendorSubscriptionInfo(vendorId: string, email?: string) {
     if (!API_URL) {
         return { plan: "free" as const, activeCount: 0, upgradedAt: null as string | null };
     }
@@ -67,11 +40,30 @@ async function getVendorSubscriptionInfo(vendorId: string, email?: string) {
     const profileData = profileRes.ok ? await profileRes.json().catch(() => null) : null;
     const menuData = menuRes.ok ? await menuRes.json().catch(() => null) : null;
 
-    const plan =
-        profileData?.profile?.subscriptionPlan === "premium" || menuData?.isPremium
-            ? ("premium" as const)
-            : ("free" as const);
+    let isPremium =
+        profileData?.profile?.subscriptionPlan === "premium" || Boolean(menuData?.isPremium);
 
+    if (!isPremium && sessionId) {
+        const confirmRes = await fetch(`${API_URL}/api/vendor/subscription/confirm`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                stripeSessionId: sessionId,
+                vendorId,
+                vendorEmail: email || "",
+            }),
+            cache: "no-store",
+        });
+
+        if (confirmRes.ok) {
+            const confirmData = await confirmRes.json().catch(() => null);
+            if (confirmData?.isPremium || confirmData?.subscriptionPlan === "premium") {
+                isPremium = true;
+            }
+        }
+    }
+
+    const plan = isPremium ? ("premium" as const) : ("free" as const);
     const upgradedAt = profileData?.profile?.upgradedAt || null;
 
     const items = Array.isArray(menuData?.items) ? menuData.items : [];
@@ -86,25 +78,19 @@ export default async function VendorSubscriptionPage({
     searchParams,
 }: {
     searchParams: Promise<{
-        session_id?: string;
         upgraded?: string;
         canceled?: string;
+        session_id?: string;
     }>;
 }) {
     const { user } = await requireRole("vendor");
     const params = await searchParams;
 
-    if (params.session_id) {
-        const confirmed = await confirmStripeSessionOnServer(params.session_id, user);
-        if (confirmed) {
-            redirect("/dashboard/vendor/subscription?upgraded=true");
-        }
-    }
-
     const vendorId = String(user.id || "");
     const { plan, activeCount, upgradedAt } = await getVendorSubscriptionInfo(
         vendorId,
-        user.email
+        user.email,
+        params.session_id
     );
     const isPremium = plan === "premium";
 
@@ -124,7 +110,11 @@ export default async function VendorSubscriptionPage({
             {params.upgraded === "true" && (
                 <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span>Payment confirmed! You have successfully unlocked the Premium Plan.</span>
+                    <span>
+                        {isPremium
+                            ? "Payment verified by webhook! Your Premium Plan is now active."
+                            : "Payment completed! Webhook is updating your membership—refresh the page in a moment."}
+                    </span>
                 </div>
             )}
 
@@ -183,7 +173,10 @@ export default async function VendorSubscriptionPage({
                                 Amount Paid
                             </span>
                             <p className="mt-1 text-lg font-extrabold text-stone-900">
-                                $19.99 USD <span className="text-xs font-medium text-emerald-600">(Paid)</span>
+                                $19.99 USD{" "}
+                                <span className="text-xs font-medium text-emerald-600">
+                                    (Paid)
+                                </span>
                             </p>
                         </div>
 
@@ -226,7 +219,6 @@ export default async function VendorSubscriptionPage({
                 </div>
             ) : (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                    
                     <div className="rounded-2xl border border-orange-300 bg-amber-50/40 p-6">
                         <div className="flex items-center justify-between">
                             <h2 className="text-lg font-extrabold text-stone-900">Free Plan</h2>
