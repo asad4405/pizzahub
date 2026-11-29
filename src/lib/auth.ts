@@ -18,7 +18,11 @@ export const auth = betterAuth({
             role: {
                 type: ['customer', 'vendor', 'admin'],
                 input: true,
-            }
+            },
+            isBlocked: {
+            type: "boolean",
+            defaultValue: false,
+        },
         }
     },
 });

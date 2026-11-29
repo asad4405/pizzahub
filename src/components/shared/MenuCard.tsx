@@ -22,8 +22,8 @@ const MenuCard = ({
     const router = useRouter();
 
     const vendorDisplay =
-        item.vendorName?.trim() ||
-        item.businessName?.trim() ||
+        item.vendorName ||
+        item.businessName ||
         item.vendorId;
 
     const handleViewDetails = () => {
