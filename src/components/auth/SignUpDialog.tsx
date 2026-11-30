@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { usePathname } from "next/navigation";
+import { Suspense, useActionState, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Pizza, User, Store, Mail, Lock, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,16 +29,55 @@ const initialState: SignUpState = {
     message: "",
 };
 
-const SignUpDialog = ({
+const SignUpDialogContent = ({
     triggerClassName,
     label = "Sign Up",
 }: {
     triggerClassName?: string;
     label?: string;
 }) => {
-    const [open, setOpen] = useState(false);
+    const [manualOpen, setManualOpen] = useState(false);
+    const [closedFromQuery, setClosedFromQuery] = useState(false);
     const [role, setRole] = useState<UserRole>("customer");
+
     const pathname = usePathname();
+    const router = useRouter();
+    const searchParams = useSearchParams();
+
+    const isSignupQuery = searchParams.get("auth") === "signup";
+    const open = manualOpen || (isSignupQuery && !closedFromQuery);
+
+    const updateAuthQuery = (nextAuthValue?: "signin") => {
+        const nextParams = new URLSearchParams(searchParams.toString());
+
+        if (nextAuthValue) {
+            nextParams.set("auth", nextAuthValue);
+        } else {
+            if (!isSignupQuery) return;
+            nextParams.delete("auth");
+        }
+
+        const queryString = nextParams.toString();
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
+            scroll: false,
+        });
+    };
+
+    const handleOpenChange = (nextOpen: boolean) => {
+        setManualOpen(nextOpen);
+        if (!nextOpen) {
+            setClosedFromQuery(true);
+            updateAuthQuery();
+        } else {
+            setClosedFromQuery(false);
+        }
+    };
+
+    const handleSwitchToSignIn = () => {
+        setManualOpen(false);
+        setClosedFromQuery(true);
+        updateAuthQuery("signin");
+    };
 
     const handleSignUp = async (
         _prevState: SignUpState,
@@ -86,7 +125,9 @@ const SignUpDialog = ({
         toast.success(`Account created as ${selectedRole}!`, {
             position: "bottom-right",
         });
-        setOpen(false);
+        setManualOpen(false);
+        setClosedFromQuery(true);
+        updateAuthQuery();
         setRole("customer");
 
         return {
@@ -98,7 +139,7 @@ const SignUpDialog = ({
     const [, formAction, isPending] = useActionState(handleSignUp, initialState);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger className={triggerClassName}>{label}</DialogTrigger>
             <DialogContent className="max-h-screen max-w-lg overflow-y-auto border-orange-200/80 bg-white p-6 sm:rounded-2xl">
                 <DialogHeader className="space-y-2 text-center">
@@ -126,8 +167,8 @@ const SignUpDialog = ({
                                 <label
                                     onClick={() => setRole("customer")}
                                     className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-all ${role === "customer"
-                                            ? "border-red-600 bg-red-50/60 ring-1 ring-red-600"
-                                            : "border-orange-200 bg-amber-50/40 hover:border-red-300"
+                                        ? "border-red-600 bg-red-50/60 ring-1 ring-red-600"
+                                        : "border-orange-200 bg-amber-50/40 hover:border-red-300"
                                         }`}
                                 >
                                     <input
@@ -152,8 +193,8 @@ const SignUpDialog = ({
                                 <label
                                     onClick={() => setRole("vendor")}
                                     className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-all ${role === "vendor"
-                                            ? "border-red-600 bg-red-50/60 ring-1 ring-red-600"
-                                            : "border-orange-200 bg-amber-50/40 hover:border-red-300"
+                                        ? "border-red-600 bg-red-50/60 ring-1 ring-red-600"
+                                        : "border-orange-200 bg-amber-50/40 hover:border-red-300"
                                         }`}
                                 >
                                     <input
@@ -246,9 +287,34 @@ const SignUpDialog = ({
                             <ArrowRight className="h-4 w-4" />
                         </Button>
                     </form>
+
+                    <div className="border-t border-stone-200 pt-3 text-center text-sm text-stone-600">
+                        Already have an account?{" "}
+                        <button
+                            type="button"
+                            onClick={handleSwitchToSignIn}
+                            className="cursor-pointer font-semibold text-red-600 underline-offset-4 hover:text-red-700 hover:underline"
+                        >
+                            Sign in
+                        </button>
+                    </div>
                 </div>
             </DialogContent>
         </Dialog>
+    );
+};
+
+const SignUpDialog = ({
+    triggerClassName,
+    label = "Sign Up",
+}: {
+    triggerClassName?: string;
+    label?: string;
+}) => {
+    return (
+        <Suspense fallback={null}>
+            <SignUpDialogContent triggerClassName={triggerClassName} label={label} />
+        </Suspense>
     );
 };
 

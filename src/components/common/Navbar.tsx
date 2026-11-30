@@ -81,6 +81,14 @@ const Navbar = () => {
                     >
                         Browse Menu
                     </Link>
+                    {user && (
+                        <Link
+                            href={dashboardHref}
+                            className="text-sm font-medium text-stone-700 transition-colors hover:text-red-600"
+                        >
+                            Dashboard
+                        </Link>
+                    )}
                 </nav>
 
                 <div className="hidden items-center gap-3 md:flex">

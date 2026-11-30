@@ -54,10 +54,16 @@ const SignInDialogContent = ({
         }
     }, [isSigninQuery]);
 
-    const cleanAuthQuery = () => {
-        if (!isSigninQuery) return;
+    const cleanAuthQuery = (nextAuthValue?: "signup") => {
         const nextParams = new URLSearchParams(searchParams.toString());
-        nextParams.delete("auth");
+
+        if (nextAuthValue) {
+            nextParams.set("auth", nextAuthValue);
+        } else {
+            if (!isSigninQuery) return;
+            nextParams.delete("auth");
+        }
+
         const queryString = nextParams.toString();
         router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
             scroll: false,
@@ -72,6 +78,12 @@ const SignInDialogContent = ({
         } else {
             setClosedFromQuery(false);
         }
+    };
+
+    const handleSwitchToSignUp = () => {
+        setManualOpen(false);
+        setClosedFromQuery(true);
+        cleanAuthQuery("signup");
     };
 
     const handleSignIn = async (
@@ -190,6 +202,17 @@ const SignInDialogContent = ({
                             <ArrowRight className="h-4 w-4" />
                         </Button>
                     </form>
+
+                    <div className="border-t border-stone-200 pt-3 text-center text-sm text-stone-600">
+                        New to PizzaHub?{" "}
+                        <button
+                            type="button"
+                            onClick={handleSwitchToSignUp}
+                            className="cursor-pointer font-semibold text-red-600 underline-offset-4 hover:text-red-700 hover:underline"
+                        >
+                            Create an account
+                        </button>
+                    </div>
                 </div>
             </DialogContent>
         </Dialog>
