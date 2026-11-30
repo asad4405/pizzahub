@@ -2,6 +2,7 @@
 
 import { MenuItemType } from "@/types/CategoryType";
 import { revalidatePath } from "next/cache";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -11,7 +12,7 @@ export async function getMyMenuItems(vendorId: string) {
         return { items: [] as MenuItemType[], isPremium: false };
     }
 
-    const res = await fetch(`${API_URL}/api/menu-items/vendor/${vendorId}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/menu-items/vendor/${vendorId}`, {
         cache: "no-store",
     });
 
@@ -44,9 +45,8 @@ export async function createMenuItemAction(formData: FormData) {
         image,
     };
 
-    const res = await fetch(`${API_URL}/api/menu-items`, {
+    const res = await fetchWithAuth(`${API_URL}/api/menu-items`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
     });
 
@@ -86,9 +86,8 @@ export async function updateMenuItemAction(formData: FormData) {
         image,
     };
 
-    const res = await fetch(`${API_URL}/api/menu-items/${id}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/menu-items/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
     });
 
@@ -116,9 +115,8 @@ export async function toggleMenuStatusAction(formData: FormData) {
         return { error: "Invalid menu item." };
     }
 
-    const res = await fetch(`${API_URL}/api/menu-items/${id}/status`, {
+    const res = await fetchWithAuth(`${API_URL}/api/menu-items/${id}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vendorId, status: nextStatus }),
     });
 
@@ -143,11 +141,10 @@ export async function deleteMenuItemAction(formData: FormData) {
         return { error: "Invalid menu item." };
     }
 
-    const res = await fetch(
+    const res = await fetchWithAuth(
         `${API_URL}/api/menu-items/${id}?vendorId=${encodeURIComponent(vendorId)}`,
         {
             method: "DELETE",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ vendorId }),
         }
     );

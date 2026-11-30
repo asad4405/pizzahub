@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -16,11 +17,8 @@ export async function updateAdminProfileAction(payload: {
         return { success: false, message: "API URL is not configured." };
     }
 
-    const res = await fetch(`${API_URL}/api/admin/profile`, {
+    const res = await fetchWithAuth(`${API_URL}/api/admin/profile`, {
         method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-        },
         body: JSON.stringify(payload),
         cache: "no-store",
     });

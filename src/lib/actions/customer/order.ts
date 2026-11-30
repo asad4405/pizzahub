@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { OrderType } from "@/types/OrderType";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -17,7 +18,7 @@ export async function getCustomerOrders(
     if (customerId) params.set("customerId", customerId);
     else if (customerEmail) params.set("customerEmail", customerEmail);
 
-    const res = await fetch(`${API_URL}/api/orders?${params.toString()}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/orders?${params.toString()}`, {
         cache: "no-store",
     });
 
@@ -32,7 +33,7 @@ export async function cancelOrderAction(orderId: string) {
         return { success: false, message: "API URL is not configured." };
     }
 
-    const res = await fetch(`${API_URL}/api/orders/${orderId}/cancel`, {
+    const res = await fetchWithAuth(`${API_URL}/api/orders/${orderId}/cancel`, {
         method: "PATCH",
         cache: "no-store",
     });

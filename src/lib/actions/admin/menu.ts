@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { MenuItemType } from "@/types/CategoryType";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export async function getAllMenuItemsForAdmin(status = "all") {
     const query = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-    const res = await fetch(`${API_URL}/api/admin/menu-items${query}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items${query}`, {
         cache: "no-store",
     });
 
@@ -27,9 +28,8 @@ export async function updateAdminMenuStatusAction(formData: FormData) {
         return { error: "Invalid menu item or status." };
     }
 
-    const res = await fetch(`${API_URL}/api/admin/menu-items/${id}/status`, {
+    const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items/${id}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
     });
 
@@ -55,7 +55,7 @@ export async function deleteAdminMenuItemAction(formData: FormData) {
         return { error: "Invalid menu item." };
     }
 
-    const res = await fetch(`${API_URL}/api/admin/menu-items/${id}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items/${id}`, {
         method: "DELETE",
     });
 

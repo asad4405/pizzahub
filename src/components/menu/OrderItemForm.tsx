@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
+import { getTokenFromClient } from "@/lib/jtwTokenFromClient";
 import SignInDialog from "@/components/auth/SignInDialog";
 import SignUpDialog from "@/components/auth/SignUpDialog";
 import { createOrderAction } from "@/lib/actions/webview/order";
@@ -105,7 +106,15 @@ const OrderItemForm = ({
             customerRole: currentUser?.role,
         };
 
-        const result = await createOrderAction(orderData);
+        let clientToken: string | undefined;
+        try {
+            const token = await getTokenFromClient();
+            if (token) clientToken = token;
+        } catch {
+            // Server action will fall back to server token
+        }
+
+        const result = await createOrderAction(orderData, clientToken);
 
         if (!result.success) {
             toast.error(result.message || "Could not place order.");

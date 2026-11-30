@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -9,11 +10,8 @@ export async function toggleBlockUserAction(userId: string, isBlocked: boolean) 
         return { success: false, message: "API URL is not configured." };
     }
 
-    const res = await fetch(`${API_URL}/api/users/${encodeURIComponent(userId)}/block`, {
+    const res = await fetchWithAuth(`${API_URL}/api/users/${encodeURIComponent(userId)}/block`, {
         method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-        },
         body: JSON.stringify({ isBlocked }),
         cache: "no-store",
     });
@@ -39,7 +37,7 @@ export async function deleteUserAction(userId: string) {
         return { success: false, message: "API URL is not configured." };
     }
 
-    const res = await fetch(`${API_URL}/api/users/${encodeURIComponent(userId)}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/users/${encodeURIComponent(userId)}`, {
         method: "DELETE",
         cache: "no-store",
     });

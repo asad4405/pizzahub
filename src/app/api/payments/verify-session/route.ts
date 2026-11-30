@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { requireRole } from "@/lib/core/server";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -33,9 +34,8 @@ export async function POST(req: Request) {
             );
         }
 
-        const backendRes = await fetch(`${API_URL}/api/vendor/subscription/confirm`, {
+        const backendRes = await fetchWithAuth(`${API_URL}/api/vendor/subscription/confirm`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 stripeSessionId: session.id,
                 paymentIntentId: String(session.payment_intent || ""),

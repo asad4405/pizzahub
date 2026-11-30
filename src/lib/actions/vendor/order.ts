@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { OrderType } from "@/types/OrderType";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -12,7 +13,7 @@ export async function getVendorOrders(vendorId?: string): Promise<OrderType[]> {
 
     const params = new URLSearchParams({ vendorId });
 
-    const res = await fetch(`${API_URL}/api/orders?${params.toString()}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/orders?${params.toString()}`, {
         cache: "no-store",
     });
 
@@ -32,11 +33,8 @@ export async function updateOrderStatusAction(
         return { success: false, message: "API URL is not configured." };
     }
 
-    const res = await fetch(`${API_URL}/api/orders/${orderId}/status`, {
+    const res = await fetchWithAuth(`${API_URL}/api/orders/${orderId}/status`, {
         method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-        },
         body: JSON.stringify({ status }),
         cache: "no-store",
     });

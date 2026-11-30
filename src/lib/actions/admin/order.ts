@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { OrderType } from "@/types/OrderType";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -10,7 +11,7 @@ export async function getAllOrders(): Promise<OrderType[]> {
         return [];
     }
 
-    const res = await fetch(`${API_URL}/api/orders`, {
+    const res = await fetchWithAuth(`${API_URL}/api/orders`, {
         cache: "no-store",
     });
 
@@ -28,11 +29,8 @@ export async function updateAdminOrderStatusAction(
         return { success: false, message: "API URL is not configured." };
     }
 
-    const res = await fetch(`${API_URL}/api/orders/${orderId}/status`, {
+    const res = await fetchWithAuth(`${API_URL}/api/orders/${orderId}/status`, {
         method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-        },
         body: JSON.stringify({ status }),
         cache: "no-store",
     });
@@ -58,7 +56,7 @@ export async function deleteOrderAction(orderId: string) {
         return { success: false, message: "API URL is not configured." };
     }
 
-    const res = await fetch(`${API_URL}/api/orders/${orderId}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/orders/${orderId}`, {
         method: "DELETE",
         cache: "no-store",
     });

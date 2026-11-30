@@ -1,5 +1,5 @@
 "use server";
-
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { MenuItemType } from "@/types/CategoryType";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -7,7 +7,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 export async function getFeaturedMenuItems(): Promise<MenuItemType[]> {
     if (!API_URL) return [];
 
-    const res = await fetch(`${API_URL}/api/menu-items`, {
+    const res = await fetchWithAuth(`${API_URL}/api/menu-items`, {
         cache: "no-store",
     });
 
@@ -38,7 +38,7 @@ export async function getApprovedMenuItems(params?: {
         ? `${API_URL}/api/menu-items?${queryString}`
         : `${API_URL}/api/menu-items`;
 
-    const res = await fetch(url, {
+    const res = await fetchWithAuth(url, {
         cache: "no-store",
     });
 
@@ -54,7 +54,7 @@ export async function getApprovedMenuItems(params?: {
 export async function getMenuItemById(id: string): Promise<MenuItemType | null> {
     if (!API_URL || !id) return null;
 
-    const res = await fetch(`${API_URL}/api/menu-items/${id}`, {
+    const res = await fetchWithAuth(`${API_URL}/api/menu-items/${id}`, {
         cache: "no-store",
     });
 

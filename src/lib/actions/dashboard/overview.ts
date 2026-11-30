@@ -1,5 +1,7 @@
 "use server";
 
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
+
 export const getDashboardOverview = async ({
     role,
     email = "",
@@ -15,7 +17,7 @@ export const getDashboardOverview = async ({
         userId,
     });
 
-    const res = await fetch(
+    const res = await fetchWithAuth(
         `${process.env.NEXT_PUBLIC_API_URL}/api/dashboard/overview?${params.toString()}`,
         { cache: "no-store" }
     );
