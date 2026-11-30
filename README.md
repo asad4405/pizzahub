@@ -168,14 +168,6 @@ npm run dev
 The API server runs on the port defined in your `.env` (default: `http://localhost:5000`).
 
 ---
-
-## 🔑 Admin Credentials
-
-Admin accounts are **not** created through public registration for security reasons.  
-Admin credentials for the live site are provided separately.
-
----
-
 ## 📋 Implementation Notes
 
 ### Authentication
