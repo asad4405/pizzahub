@@ -1,31 +1,14 @@
 import { requireRole } from "@/lib/core/server";
 import RoleDashboardOverview from "@/components/shared/dashboard/RoleDashboardOverview";
-
-async function getAdminOverview() {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (!apiUrl) {
-        return { totalOrders: 0, statusCounts: {}, recentOrders: [] };
-    }
-
-    const res = await fetch(`${apiUrl}/api/dashboard/overview?role=admin`, {
-        cache: "no-store",
-    });
-
-    if (!res.ok) {
-        return { totalOrders: 0, statusCounts: {}, recentOrders: [] };
-    }
-
-    const data = await res.json().catch(() => null);
-    return {
-        totalOrders: data?.totalOrders || 0,
-        statusCounts: data?.statusCounts || {},
-        recentOrders: Array.isArray(data?.recentOrders) ? data.recentOrders : [],
-    };
-}
+import { getDashboardOverview } from "@/lib/actions/dashboard/overview";
 
 export default async function AdminDashboardPage() {
     const { user } = await requireRole("admin");
-    const overview = await getAdminOverview();
+    const overview = await getDashboardOverview({
+        role: "admin",
+        email: user.email || "",
+        userId: user.id || "",
+    });
 
     return (
         <RoleDashboardOverview

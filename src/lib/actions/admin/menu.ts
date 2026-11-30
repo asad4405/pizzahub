@@ -2,22 +2,46 @@
 
 import { revalidatePath } from "next/cache";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { getDb } from "@/lib/auth";
 import { MenuItemType } from "@/types/CategoryType";
+import { ObjectId } from "mongodb";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export async function getAllMenuItemsForAdmin(status = "all") {
-    const query = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-    const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items${query}`, {
-        cache: "no-store",
-    });
+    if (API_URL) {
+        const query = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items${query}`, {
+                cache: "no-store",
+            });
 
-    if (!res.ok) {
-        return [] as MenuItemType[];
+            if (res.ok) {
+                const data = await res.json().catch(() => ({}));
+                if (Array.isArray(data?.items)) {
+                    return data.items as MenuItemType[];
+                }
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    const data = await res.json().catch(() => ({}));
-    return (data.items || []) as MenuItemType[];
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const query = status && status !== "all" ? { status: { $regex: new RegExp(`^${status}$`, "i") } } : {};
+        const items = await db.collection("menu").find(query).sort({ createdAt: -1 }).toArray();
+
+        return items.map((i) => ({
+            ...i,
+            _id: String(i._id),
+            price: Number(i.price || 0),
+        })) as MenuItemType[];
+    } catch (err) {
+        console.error("Failed to fetch admin menu items from DB:", err);
+        return [];
+    }
 }
 
 export async function updateAdminMenuStatusAction(formData: FormData) {
@@ -28,24 +52,51 @@ export async function updateAdminMenuStatusAction(formData: FormData) {
         return { error: "Invalid menu item or status." };
     }
 
-    const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items/${id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ status }),
-    });
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items/${id}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ status }),
+            });
 
-    const data = await res.json().catch(() => ({}));
+            const data = await res.json().catch(() => ({}));
 
-    if (!res.ok || data.success === false) {
-        return { error: data.message || "Failed to update menu status." };
+            if (res.ok && data.success !== false) {
+                revalidatePath("/dashboard/admin/menu");
+                revalidatePath("/dashboard/vendor/menu");
+
+                return {
+                    success: true,
+                    message: data.message || `Menu item marked as ${status}!`,
+                };
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    revalidatePath("/dashboard/admin/menu");
-    revalidatePath("/dashboard/vendor/menu");
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const filter = ObjectId.isValid(id)
+            ? { $or: [{ _id: new ObjectId(id) }, { id }] }
+            : { id };
 
-    return {
-        success: true,
-        message: data.message || `Menu item marked as ${status}!`,
-    };
+        await db.collection("menu").updateOne(filter, {
+            $set: { status, updatedAt: new Date() },
+        });
+
+        revalidatePath("/dashboard/admin/menu");
+        revalidatePath("/dashboard/vendor/menu");
+
+        return {
+            success: true,
+            message: `Menu item marked as ${status}!`,
+        };
+    } catch (err) {
+        console.error("Failed to update admin menu status in DB:", err);
+        return { error: "Failed to update menu status." };
+    }
 }
 
 export async function deleteAdminMenuItemAction(formData: FormData) {
@@ -55,21 +106,46 @@ export async function deleteAdminMenuItemAction(formData: FormData) {
         return { error: "Invalid menu item." };
     }
 
-    const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items/${id}`, {
-        method: "DELETE",
-    });
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/admin/menu-items/${id}`, {
+                method: "DELETE",
+            });
 
-    const data = await res.json().catch(() => ({}));
+            const data = await res.json().catch(() => ({}));
 
-    if (!res.ok || data.success === false) {
-        return { error: data.message || "Failed to delete menu item." };
+            if (res.ok && data.success !== false) {
+                revalidatePath("/dashboard/admin/menu");
+                revalidatePath("/dashboard/vendor/menu");
+
+                return {
+                    success: true,
+                    message: data.message || "Menu item deleted successfully!",
+                };
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    revalidatePath("/dashboard/admin/menu");
-    revalidatePath("/dashboard/vendor/menu");
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const filter = ObjectId.isValid(id)
+            ? { $or: [{ _id: new ObjectId(id) }, { id }] }
+            : { id };
 
-    return {
-        success: true,
-        message: data.message || "Menu item deleted successfully!",
-    };
+        await db.collection("menu").deleteOne(filter);
+
+        revalidatePath("/dashboard/admin/menu");
+        revalidatePath("/dashboard/vendor/menu");
+
+        return {
+            success: true,
+            message: "Menu item deleted successfully!",
+        };
+    } catch (err) {
+        console.error("Failed to delete admin menu item in DB:", err);
+        return { error: "Failed to delete menu item." };
+    }
 }

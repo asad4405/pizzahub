@@ -3,7 +3,8 @@
 import { MenuItemType } from "@/types/CategoryType";
 import { revalidatePath } from "next/cache";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
-
+import { getDb } from "@/lib/auth";
+import { ObjectId } from "mongodb";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -12,19 +13,51 @@ export async function getMyMenuItems(vendorId: string) {
         return { items: [] as MenuItemType[], isPremium: false };
     }
 
-    const res = await fetchWithAuth(`${API_URL}/api/menu-items/vendor/${vendorId}`, {
-        cache: "no-store",
-    });
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/menu-items/vendor/${vendorId}`, {
+                cache: "no-store",
+            });
 
-    if (!res.ok) {
-        return { items: [] as MenuItemType[], isPremium: false };
+            if (res.ok) {
+                const data = await res.json();
+                return {
+                    items: (data.items || []) as MenuItemType[],
+                    isPremium: Boolean(data.isPremium),
+                };
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    const data = await res.json();
-    return {
-        items: (data.items || []) as MenuItemType[],
-        isPremium: Boolean(data.isPremium),
-    };
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const items = await db
+            .collection("menu")
+            .find({ vendorId })
+            .sort({ createdAt: -1 })
+            .toArray();
+
+        const vendor = await db.collection("user").findOne(
+            ObjectId.isValid(vendorId)
+                ? { $or: [{ id: vendorId }, { _id: new ObjectId(vendorId) }] }
+                : { id: vendorId }
+        );
+
+        return {
+            items: items.map((i) => ({
+                ...i,
+                _id: String(i._id),
+                price: Number(i.price || 0),
+            })) as MenuItemType[],
+            isPremium: vendor?.subscriptionPlan === "premium",
+        };
+    } catch (err) {
+        console.error("Failed to fetch vendor menu items from DB:", err);
+        return { items: [] as MenuItemType[], isPremium: false };
+    }
 }
 
 export async function createMenuItemAction(formData: FormData) {
@@ -45,27 +78,70 @@ export async function createMenuItemAction(formData: FormData) {
         image,
     };
 
-    const res = await fetchWithAuth(`${API_URL}/api/menu-items`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-    });
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/menu-items`, {
+                method: "POST",
+                body: JSON.stringify(payload),
+            });
 
-    const data = await res.json().catch(() => ({}));
+            const data = await res.json().catch(() => ({}));
 
-    if (!res.ok || !data.success) {
-        return { error: data.message || "Failed to add menu item." };
+            if (res.ok && data.success) {
+                revalidatePath("/dashboard/vendor/menu");
+                revalidatePath("/dashboard/vendor/add-menu");
+
+                return {
+                    success: true,
+                    message: data.message || "Menu item added successfully!",
+                    redirectTo: "/dashboard/vendor/menu",
+                };
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    revalidatePath("/dashboard/vendor/menu");
-    revalidatePath("/dashboard/vendor/add-menu");
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const vendor = await db.collection("user").findOne(
+            ObjectId.isValid(vendorId)
+                ? { $or: [{ id: vendorId }, { _id: new ObjectId(vendorId) }] }
+                : { id: vendorId }
+        );
+        const isPremium = vendor?.subscriptionPlan === "premium";
 
-    return {
-        success: true,
-        message: data.message || "Menu item added successfully!",
-        redirectTo: "/dashboard/vendor/menu",
-    };
+        const activeCount = await db.collection("menu").countDocuments({
+            vendorId,
+            status: { $in: ["pending", "approved"] },
+        });
+
+        if (!isPremium && activeCount >= 3) {
+            return { error: "Free plan limit: max 3 active items. Please upgrade to premium." };
+        }
+
+        const newItem = {
+            ...payload,
+            status: "pending",
+            createdAt: new Date(),
+        };
+
+        await db.collection("menu").insertOne(newItem);
+
+        revalidatePath("/dashboard/vendor/menu");
+        revalidatePath("/dashboard/vendor/add-menu");
+
+        return {
+            success: true,
+            message: "Menu item added successfully!",
+            redirectTo: "/dashboard/vendor/menu",
+        };
+    } catch (err) {
+        console.error("Failed to add menu item in DB:", err);
+        return { error: "Failed to add menu item." };
+    }
 }
-
 
 export async function updateMenuItemAction(formData: FormData) {
     const id = String(formData.get("id") || "");
@@ -86,25 +162,56 @@ export async function updateMenuItemAction(formData: FormData) {
         image,
     };
 
-    const res = await fetchWithAuth(`${API_URL}/api/menu-items/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-    });
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/menu-items/${id}`, {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            });
 
-    const data = await res.json().catch(() => ({}));
+            const data = await res.json().catch(() => ({}));
 
-    if (!res.ok || data.success === false) {
-        return { error: data.message || "Failed to update menu item." };
+            if (res.ok && data.success !== false) {
+                revalidatePath("/dashboard/vendor/menu");
+                revalidatePath(`/dashboard/vendor/menu/${id}/edit`);
+
+                return {
+                    success: true,
+                    message: data.message || "Menu item updated successfully!",
+                    redirectTo: "/dashboard/vendor/menu",
+                };
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    revalidatePath("/dashboard/vendor/menu");
-    revalidatePath(`/dashboard/vendor/menu/${id}/edit`);
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const filter = ObjectId.isValid(id)
+            ? { $or: [{ _id: new ObjectId(id) }, { id }] }
+            : { id };
 
-    return {
-        success: true,
-        message: data.message || "Menu item updated successfully!",
-        redirectTo: "/dashboard/vendor/menu",
-    };
+        await db.collection("menu").updateOne(filter, {
+            $set: {
+                ...payload,
+                updatedAt: new Date(),
+            },
+        });
+
+        revalidatePath("/dashboard/vendor/menu");
+        revalidatePath(`/dashboard/vendor/menu/${id}/edit`);
+
+        return {
+            success: true,
+            message: "Menu item updated successfully!",
+            redirectTo: "/dashboard/vendor/menu",
+        };
+    } catch (err) {
+        console.error("Failed to update menu item in DB:", err);
+        return { error: "Failed to update menu item." };
+    }
 }
 
 export async function toggleMenuStatusAction(formData: FormData) {
@@ -115,23 +222,49 @@ export async function toggleMenuStatusAction(formData: FormData) {
         return { error: "Invalid menu item." };
     }
 
-    const res = await fetchWithAuth(`${API_URL}/api/menu-items/${id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ vendorId, status: nextStatus }),
-    });
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/menu-items/${id}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ vendorId, status: nextStatus }),
+            });
 
-    const data = await res.json().catch(() => ({}));
+            const data = await res.json().catch(() => ({}));
 
-    if (!res.ok || data.success === false) {
-        return { error: data.message || "Failed to update status." };
+            if (res.ok && data.success !== false) {
+                revalidatePath("/dashboard/vendor/menu");
+
+                return {
+                    success: true,
+                    message: data.message || `Menu item marked as ${nextStatus}!`,
+                };
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    revalidatePath("/dashboard/vendor/menu");
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const filter = ObjectId.isValid(id)
+            ? { $or: [{ _id: new ObjectId(id) }, { id }] }
+            : { id };
 
-    return {
-        success: true,
-        message: data.message || `Menu item marked as ${nextStatus}!`,
-    };
+        await db.collection("menu").updateOne(filter, {
+            $set: { status: nextStatus, updatedAt: new Date() },
+        });
+
+        revalidatePath("/dashboard/vendor/menu");
+
+        return {
+            success: true,
+            message: `Menu item marked as ${nextStatus}!`,
+        };
+    } catch (err) {
+        console.error("Failed to update menu item status in DB:", err);
+        return { error: "Failed to update status." };
+    }
 }
 
 export async function deleteMenuItemAction(formData: FormData) {
@@ -141,24 +274,48 @@ export async function deleteMenuItemAction(formData: FormData) {
         return { error: "Invalid menu item." };
     }
 
-    const res = await fetchWithAuth(
-        `${API_URL}/api/menu-items/${id}?vendorId=${encodeURIComponent(vendorId)}`,
-        {
-            method: "DELETE",
-            body: JSON.stringify({ vendorId }),
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(
+                `${API_URL}/api/menu-items/${id}?vendorId=${encodeURIComponent(vendorId)}`,
+                {
+                    method: "DELETE",
+                    body: JSON.stringify({ vendorId }),
+                }
+            );
+
+            const data = await res.json().catch(() => ({}));
+
+            if (res.ok && data.success !== false) {
+                revalidatePath("/dashboard/vendor/menu");
+
+                return {
+                    success: true,
+                    message: data.message || "Menu item deleted successfully!",
+                };
+            }
+        } catch {
+            // Fallback to database
         }
-    );
-
-    const data = await res.json().catch(() => ({}));
-
-    if (!res.ok || data.success === false) {
-        return { error: data.message || "Failed to delete menu item." };
     }
 
-    revalidatePath("/dashboard/vendor/menu");
+    // Direct database fallback
+    try {
+        const db = await getDb();
+        const filter = ObjectId.isValid(id)
+            ? { $or: [{ _id: new ObjectId(id) }, { id }] }
+            : { id };
 
-    return {
-        success: true,
-        message: data.message || "Menu item deleted successfully!",
-    };
+        await db.collection("menu").deleteOne(filter);
+
+        revalidatePath("/dashboard/vendor/menu");
+
+        return {
+            success: true,
+            message: "Menu item deleted successfully!",
+        };
+    } catch (err) {
+        console.error("Failed to delete menu item in DB:", err);
+        return { error: "Failed to delete menu item." };
+    }
 }

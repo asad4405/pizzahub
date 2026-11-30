@@ -13,6 +13,10 @@ import {
 import { requireRole } from "@/lib/core/server";
 import { startPremiumCheckoutAction } from "@/lib/actions/dashboard/subscription";
 import CheckoutSubmitButton from "@/components/dashboard/vendor/CheckoutSubmitButton";
+import { stripe } from "@/lib/stripe";
+import { getDb } from "@/lib/auth";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { ObjectId } from "mongodb";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -21,55 +25,74 @@ async function getVendorSubscriptionInfo(
     email?: string,
     sessionId?: string
 ) {
-    if (!API_URL) {
-        return { plan: "free" as const, activeCount: 0, upgradedAt: null as string | null };
-    }
+    const db = await getDb();
+    const vendorEmail = (email || "").trim();
 
-    const [profileRes, menuRes] = await Promise.all([
-        fetch(
-            `${API_URL}/api/vendor/profile?userId=${encodeURIComponent(
-                vendorId
-            )}&email=${encodeURIComponent(email || "")}`,
-            { cache: "no-store" }
-        ),
-        fetch(`${API_URL}/api/menu-items/vendor/${encodeURIComponent(vendorId)}`, {
-            cache: "no-store",
-        }),
-    ]);
+    if (sessionId) {
+        try {
+            const session = await stripe.checkout.sessions.retrieve(sessionId);
 
-    const profileData = profileRes.ok ? await profileRes.json().catch(() => null) : null;
-    const menuData = menuRes.ok ? await menuRes.json().catch(() => null) : null;
+            if (session.payment_status === "paid") {
+                const vendorFilter = ObjectId.isValid(vendorId)
+                    ? { $or: [{ id: vendorId }, { _id: new ObjectId(vendorId) }, ...(vendorEmail ? [{ email: vendorEmail }] : [])] }
+                    : { $or: [{ id: vendorId }, ...(vendorEmail ? [{ email: vendorEmail }] : [])] };
 
-    let isPremium =
-        profileData?.profile?.subscriptionPlan === "premium" || Boolean(menuData?.isPremium);
+                await db.collection("user").updateOne(vendorFilter, {
+                    $set: {
+                        subscriptionPlan: "premium",
+                        upgradedAt: new Date(),
+                        updatedAt: new Date(),
+                    },
+                });
 
-    if (!isPremium && sessionId) {
-        const confirmRes = await fetch(`${API_URL}/api/vendor/subscription/confirm`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                stripeSessionId: sessionId,
-                vendorId,
-                vendorEmail: email || "",
-            }),
-            cache: "no-store",
-        });
+                const existingTx = await db.collection("transactions").findOne({
+                    stripeSessionId: sessionId,
+                });
 
-        if (confirmRes.ok) {
-            const confirmData = await confirmRes.json().catch(() => null);
-            if (confirmData?.isPremium || confirmData?.subscriptionPlan === "premium") {
-                isPremium = true;
+                if (!existingTx) {
+                    await db.collection("transactions").insertOne({
+                        stripeSessionId: sessionId,
+                        paymentIntentId: String(session.payment_intent || ""),
+                        vendorId,
+                        vendorEmail,
+                        plan: "premium",
+                        amount: Number(((session.amount_total || 1999) / 100).toFixed(2)),
+                        currency: String(session.currency || "usd").toUpperCase(),
+                        status: "paid",
+                        createdAt: new Date(),
+                    });
+                }
+
+                if (API_URL) {
+                    fetchWithAuth(`${API_URL}/api/vendor/subscription/confirm`, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            stripeSessionId: sessionId,
+                            vendorId,
+                            vendorEmail,
+                        }),
+                    }).catch(() => null);
+                }
             }
+        } catch (err) {
+            console.error("Error verifying Stripe session on subscription page:", err);
         }
     }
 
-    const plan = isPremium ? ("premium" as const) : ("free" as const);
-    const upgradedAt = profileData?.profile?.upgradedAt || null;
+    const userFilter = ObjectId.isValid(vendorId)
+        ? { $or: [{ id: vendorId }, { _id: new ObjectId(vendorId) }, ...(vendorEmail ? [{ email: vendorEmail }] : [])] }
+        : { $or: [{ id: vendorId }, ...(vendorEmail ? [{ email: vendorEmail }] : [])] };
 
-    const items = Array.isArray(menuData?.items) ? menuData.items : [];
-    const activeCount = items.filter((item: { status?: string }) =>
-        ["pending", "approved"].includes(String(item.status || ""))
-    ).length;
+    const userDoc = await db.collection("user").findOne(userFilter);
+    const isPremium = userDoc?.subscriptionPlan === "premium";
+
+    const activeCount = await db.collection("menu").countDocuments({
+        vendorId,
+        status: { $in: ["pending", "approved"] },
+    });
+
+    const plan = isPremium ? ("premium" as const) : ("free" as const);
+    const upgradedAt = userDoc?.upgradedAt || null;
 
     return { plan, activeCount, upgradedAt };
 }
@@ -112,8 +135,8 @@ export default async function VendorSubscriptionPage({
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                     <span>
                         {isPremium
-                            ? "Payment verified by webhook! Your Premium Plan is now active."
-                            : "Payment completed! Webhook is updating your membership—refresh the page in a moment."}
+                            ? "Payment verified successfully! Your Premium Plan is now active."
+                            : "Payment completed! Updating your membership..."}
                     </span>
                 </div>
             )}
@@ -126,7 +149,7 @@ export default async function VendorSubscriptionPage({
             )}
 
             {isPremium ? (
-                <div className="rounded-3xl border border-emerald-200 from-emerald-50 via-white to-amber-50/40 p-7 shadow-xs">
+                <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-amber-50/40 p-7 shadow-xs">
                     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-emerald-100 pb-6">
                         <div className="flex items-center gap-3.5">
                             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xs">

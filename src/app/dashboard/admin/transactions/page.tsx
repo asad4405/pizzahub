@@ -1,5 +1,7 @@
 import { CreditCard, DollarSign, ShieldCheck } from "lucide-react";
 import { requireRole } from "@/lib/core/server";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { getDb } from "@/lib/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -18,25 +20,43 @@ type TransactionItem = {
 };
 
 async function getTransactionsData() {
-    if (!API_URL) {
-        return { transactions: [] as TransactionItem[], totalRevenue: 0 };
+    if (API_URL) {
+        try {
+            const res = await fetchWithAuth(`${API_URL}/api/admin/transactions`, {
+                cache: "no-store",
+            });
+
+            if (res.ok) {
+                const data = await res.json().catch(() => null);
+                if (data && (Array.isArray(data.transactions) || typeof data.totalRevenue === "number")) {
+                    return {
+                        transactions: Array.isArray(data?.transactions)
+                            ? (data.transactions as TransactionItem[])
+                            : [],
+                        totalRevenue: Number(data?.totalRevenue || 0),
+                    };
+                }
+            }
+        } catch {
+            // Fallback to database
+        }
     }
 
-    const res = await fetch(`${API_URL}/api/admin/transactions`, {
-        cache: "no-store",
-    });
-
-    if (!res.ok) {
+    try {
+        const db = await getDb();
+        const txs = await db.collection("transactions").find().sort({ createdAt: -1 }).toArray();
+        const totalRevenue = txs.reduce((acc, t) => acc + Number(t.amount || 0), 0);
+        return {
+            transactions: txs.map((t) => ({
+                ...t,
+                _id: String(t._id),
+                amount: Number(t.amount || 0),
+            })) as TransactionItem[],
+            totalRevenue,
+        };
+    } catch {
         return { transactions: [] as TransactionItem[], totalRevenue: 0 };
     }
-
-    const data = await res.json().catch(() => null);
-    return {
-        transactions: Array.isArray(data?.transactions)
-            ? (data.transactions as TransactionItem[])
-            : [],
-        totalRevenue: Number(data?.totalRevenue || 0),
-    };
 }
 
 export default async function AdminTransactionsPage() {

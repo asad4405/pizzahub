@@ -17,19 +17,38 @@ const getRoleBadgeStyle = (role?: string) => {
     return "border-sky-200 bg-sky-50 text-sky-700";
 };
 
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { getDb } from "@/lib/auth";
+
 async function getAllUsers() {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (!apiUrl) return [];
+    if (apiUrl) {
+        try {
+            const res = await fetchWithAuth(`${apiUrl}/api/users`, {
+                cache: "no-store",
+            });
 
-    const res = await fetch(`${apiUrl}/api/users`, {
-        cache: "no-store",
-    });
+            if (res.ok) {
+                const data = await res.json().catch(() => null);
+                if (Array.isArray(data)) return data;
+                if (Array.isArray(data?.users)) return data.users;
+            }
+        } catch {
+            // Fallback to database
+        }
+    }
 
-    if (!res.ok) return [];
-    const data = await res.json().catch(() => null);
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.users)) return data.users;
-    return [];
+    try {
+        const db = await getDb();
+        const users = await db.collection("user").find().sort({ createdAt: -1 }).toArray();
+        return users.map((u) => ({
+            ...u,
+            _id: String(u._id),
+            id: u.id || String(u._id),
+        }));
+    } catch {
+        return [];
+    }
 }
 
 export default async function AdminUsersPage() {
